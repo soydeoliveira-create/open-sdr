@@ -72,7 +72,7 @@ create trigger aluno_7d_carimbo before update on public.alunos_7d
 create function public.aluno_7d_historico() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
-  nome_etapa constant jsonb := '{"contato":"Contato inicial","engajamento":"Engajamento","fechamento":"Fechamento","nota":"Emissão de nota","plataforma":"Cadastro na plataforma","matriculado":"Matriculado","perdido":"Perdido"}';
+  nome_etapa constant jsonb := '{"contato":"Contato inicial","engajamento":"Engajamento","fechamento":"Fechamento","nota":"Compra efetivada","plataforma":"Cadastro na plataforma","matriculado":"Matriculado","perdido":"Perdido"}';
 begin
   if tg_op = 'INSERT' then
     insert into public.alunos_7d_historico (aluno_id, tipo, texto, criado_por)

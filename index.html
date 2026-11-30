@@ -242,7 +242,7 @@ function mensagemErro(e){
   if(/contatos_encaminhado/.test(m)) return 'Para encaminhar, escolha a vendedora e avalie o cliente.';
   if(/contatos_descarte/.test(m)) return 'Informe o motivo do descarte.';
   if(/alunos_7d_tem_meio/.test(m)) return 'Informe um telefone ou um e-mail.';
-  if(/alunos_7d_fechamento/.test(m)) return 'Para emitir a nota, informe valor, forma de pagamento e data do fechamento.';
+  if(/alunos_7d_fechamento/.test(m)) return 'Para efetivar a compra, informe valor, forma de pagamento e data do fechamento.';
   if(/alunos_7d_nota/.test(m)) return 'Para cadastrar na plataforma, informe o número e a data da nota.';
   if(/alunos_7d_acesso/.test(m)) return 'Informe a data em que o acesso foi liberado.';
   if(/alunos_7d_perda/.test(m)) return 'Escolha o motivo da perda.';
@@ -896,7 +896,7 @@ function telaEquipe(){
 }
 
 // ---------- Formação TRIBUTARISTA 7D START
-const ETAPAS_7D = {contato:'Contato inicial', engajamento:'Engajamento', fechamento:'Fechamento', nota:'Emissão de nota', plataforma:'Cadastro na plataforma', matriculado:'Matriculado', perdido:'Perdido'};
+const ETAPAS_7D = {contato:'Contato inicial', engajamento:'Engajamento', fechamento:'Fechamento', nota:'Compra efetivada', plataforma:'Cadastro na plataforma', matriculado:'Matriculado', perdido:'Perdido'};
 const FUNIL_7D = ['contato','engajamento','fechamento','nota','plataforma'];
 const PAGAMENTOS = ['Pix','Cartão de crédito','Boleto','Transferência'];
 const MOTIVOS_7D = ['Sem interesse','Preço','Sem resposta','Sem tempo agora','Comprou outro curso','Desistiu depois de fechar','Outro'];
@@ -940,8 +940,8 @@ function telaFormacao(){
     <div class="kpi"><span>Em negociação</span><b>${S.alunos.filter(a=>['contato','engajamento','fechamento'].includes(a.etapa)).length}</b><small>contato, engajamento e fechamento</small></div>
     <div class="kpi"><span>Vendas no mês</span><b>${vendidos.length}</b><small>fechadas em ${MESES[new Date().getMonth()]}</small></div>
     <div class="kpi"><span>Faturado no mês</span><b style="font-size:22px;line-height:1.6;white-space:nowrap">${real(vendidos.reduce((s,a)=>s+Number(a.valor||0),0))}</b><small>soma das vendas fechadas</small></div>
-    <div class="kpi"><span>Nota a emitir</span><b>${S.alunos.filter(a=>a.etapa==='nota').length}</b><small>venda fechada, sem nota</small></div>
-    <div class="kpi"><span>Acesso a liberar</span><b>${S.alunos.filter(a=>a.etapa==='plataforma').length}</b><small>nota emitida, sem acesso</small></div>
+    <div class="kpi"><span>Compra a efetivar</span><b>${S.alunos.filter(a=>a.etapa==='nota').length}</b><small>venda fechada, aguardando efetivar</small></div>
+    <div class="kpi"><span>Acesso a liberar</span><b>${S.alunos.filter(a=>a.etapa==='plataforma').length}</b><small>compra efetivada, sem acesso</small></div>
   </div>
   <div class="barra">
     <div class="pilulas">${Object.entries(V).map(([k,v])=>`<button class="${f.ver===k?'on':''}" data-a="ver7d" data-v="${k}">${v} · ${k==='funil'?S.alunos.filter(a=>FUNIL_7D.includes(a.etapa)).length:S.alunos.filter(a=>a.etapa===k).length}</button>`).join('')}</div>
@@ -997,7 +997,7 @@ async function lerHistAluno(){
   const id=S.alunoAberto;
   const {data,error} = await sb.from('alunos_7d_historico').select('*').eq('aluno_id',id).order('criado_em',{ascending:false});
   if(error) return aviso(mensagemErro(error));
-  if(id===S.alunoAberto){ S.histAluno=data; const h=$('historico'); if(h) h.innerHTML=S.histAluno.map(i=>`<li class="${i.tipo==='sistema'?'sis':''}">${i.tipo==='sistema'?'':`<b>${TIPOS[i.tipo]}:</b> `}${esc(i.texto)}<small>${esc(quando(i.criado_em))}${membro(i.criado_por)?' · '+esc(membro(i.criado_por)):''}</small></li>`).join(''); }
+  if(id===S.alunoAberto){ S.histAluno=data; const h=$('historico'); if(h) h.innerHTML=S.histAluno.map(i=>`<li class="${i.tipo==='sistema'?'sis':''}">${i.tipo==='sistema'?'':`<b>${TIPOS[i.tipo]}:</b> `}${esc(i.texto.replace('Emissão de nota','Compra efetivada'))}<small>${esc(quando(i.criado_em))}${membro(i.criado_por)?' · '+esc(membro(i.criado_por)):''}</small></li>`).join(''); }
 }
 // Campos e botão de cada etapa. "proximo" é para onde a etapa leva quando concluída.
 function painelEtapa(a){
@@ -1008,9 +1008,9 @@ function painelEtapa(a){
     engajamento:{texto:'Tirar dúvidas, enviar material e manter o aluno interessado.', campos:proxima, botao:'Quer fechar → Fechamento'},
     fechamento:{texto:'Combinar valor e forma de pagamento.', campos:campo('e_valor','Valor (R$) *','number',a.valor,'min="0" step="0.01" inputmode="decimal"')
       +`<div><label for="e_forma">Forma de pagamento *</label><select id="e_forma"><option value=""></option>${PAGAMENTOS.map(p=>`<option ${p===a.forma_pagamento?'selected':''}>${p}</option>`).join('')}</select></div>`
-      +campo('e_parc','Parcelas','number',a.parcelas??1,'min="1" max="24"')+campo('e_fech','Data do fechamento *','date',a.fechado_em||hoje()), botao:'Venda fechada → Emissão de nota'},
-    nota:{texto:'Emitir a nota fiscal da venda.', campos:campo('e_cpf','CPF do aluno','text',a.cpf)+campo('e_nf','Número da nota *','text',a.nf_numero)+campo('e_nfdata','Data da emissão *','date',a.nf_emitida_em||hoje())
-      +`<div class="largo"><label for="e_end">Endereço para a nota</label><input id="e_end" value="${esc(a.endereco??'')}"></div>`, botao:'Nota emitida → Cadastro na plataforma'},
+      +campo('e_parc','Parcelas','number',a.parcelas??1,'min="1" max="24"')+campo('e_fech','Data do fechamento *','date',a.fechado_em||hoje()), botao:'Venda fechada → Compra efetivada'},
+    nota:{texto:'Confirmar que a compra foi efetivada e registrar a nota fiscal.', campos:campo('e_cpf','CPF do aluno','text',a.cpf)+campo('e_nf','Número da nota *','text',a.nf_numero)+campo('e_nfdata','Data da emissão *','date',a.nf_emitida_em||hoje())
+      +`<div class="largo"><label for="e_end">Endereço para a nota</label><input id="e_end" value="${esc(a.endereco??'')}"></div>`, botao:'Compra efetivada → Cadastro na plataforma'},
     plataforma:{texto:'Cadastrar o aluno na plataforma do curso e enviar o acesso.', campos:campo('e_acesso','E-mail de acesso','email',a.acesso_email||a.email)+campo('e_lib','Data do acesso liberado *','date',a.acesso_liberado_em||hoje()), botao:'Acesso liberado → Matriculado'},
   }[a.etapa];
   if(!P) return '';
@@ -1046,7 +1046,7 @@ function desenharFichaAluno(){
       ${a.contato_id&&S.contatos.some(c=>c.id===a.contato_id)?`<div><span>Veio do SDR</span><a href="#" data-a="abrir" data-v="${a.contato_id}">Ver contato</a></div>`:''}
     </div>
     ${painelEtapa(a)}
-    ${a.etapa==='matriculado'?'<div class="etapa"><h4>Matriculado</h4><p style="margin:0;color:var(--muted);font-size:13px">Venda fechada, nota emitida e acesso liberado.</p><div class="acoes" style="margin-top:10px"><button class="btn" data-a="a7voltar">← Voltar para cadastro na plataforma</button></div></div>':''}
+    ${a.etapa==='matriculado'?'<div class="etapa"><h4>Matriculado</h4><p style="margin:0;color:var(--muted);font-size:13px">Venda fechada, compra efetivada e acesso liberado.</p><div class="acoes" style="margin-top:10px"><button class="btn" data-a="a7voltar">← Voltar para cadastro na plataforma</button></div></div>':''}
     ${a.etapa==='perdido'?`<div class="etapa"><h4>Perdido: ${esc(a.motivo_perda)}</h4><div class="opcoes"><button class="btn" data-a="a7reabrir">Reabrir negociação</button></div></div>`:''}
     <div class="etapa"><h4>Registrar contato</h4>
       <div class="linha" style="margin-top:0"><div style="flex:0 0 130px"><label for="h_tipo">Tipo</label><select id="h_tipo">${opcoes(TIPOS,'whatsapp')}</select></div><div><label for="h_texto">O que aconteceu</label><input id="h_texto" maxlength="1000"></div><button class="btn" data-a="a7registrar">Registrar</button></div>

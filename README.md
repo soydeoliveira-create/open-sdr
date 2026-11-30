@@ -58,6 +58,6 @@ Se o log disser que falta a chave, crie também o secret `SDR_SECRET_KEY` com a 
 
 ## Formação TRIBUTARISTA 7D START
 
-Aba **Formação 7D**: cadastro dos alunos e funil de venda em etapas — contato inicial → engajamento → fechamento → emissão de nota → cadastro na plataforma → matriculado (ou perdido, com motivo). Cada etapa só avança com os dados dela: valor, forma de pagamento e data no fechamento; número e data da nota; data do acesso liberado. Um contato do SDR com interesse "Formação 7D" vira aluno pelo botão **Levar para a Formação 7D**.
+Aba **Formação 7D**: cadastro dos alunos e funil de venda em etapas — contato inicial → engajamento → fechamento → compra efetivada → cadastro na plataforma → matriculado (ou perdido, com motivo). Cada etapa só avança com os dados dela: valor, forma de pagamento e data no fechamento; número e data da nota; data do acesso liberado. Um contato do SDR com interesse "Formação 7D" vira aluno pelo botão **Levar para a Formação 7D**.
 
 Para ativar, rode uma vez `supabase/formacao-7d.sql` no SQL Editor (depois do `supabase.sql`). Sem isso, a aba mostra um aviso e o resto da plataforma funciona normalmente.

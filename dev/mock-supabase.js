@@ -43,7 +43,7 @@
     else if (n.status !== o.status) log(n.id, 'Situação: ' + NS[n.status] + (n.status === 'descartado' ? ` (${n.motivo_descarte})` : ''));
   }
   db.alunos_7d ||= []; db.alunos_7d_historico ||= [];
-  const NE = { contato: 'Contato inicial', engajamento: 'Engajamento', fechamento: 'Fechamento', nota: 'Emissão de nota', plataforma: 'Cadastro na plataforma', matriculado: 'Matriculado', perdido: 'Perdido' };
+  const NE = { contato: 'Contato inicial', engajamento: 'Engajamento', fechamento: 'Fechamento', nota: 'Compra efetivada', plataforma: 'Cadastro na plataforma', matriculado: 'Matriculado', perdido: 'Perdido' };
   const logAluno = (id, texto) => db.alunos_7d_historico.push({ id: uid(), aluno_id: id, tipo: 'sistema', texto, criado_por: db.sessao?.user.id, criado_em: agora() });
   function alunoRegras(n, o) {
     if (!n.nome?.trim()) throw new Error('nome obrigatório');
