@@ -73,6 +73,19 @@ textarea{resize:vertical;min-height:62px}
 .kpis.seis{grid-template-columns:repeat(6,minmax(0,1fr))}
 .kpis.tres{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
 .soma{margin:8px 2px 0;color:var(--muted);font-size:12.5px}
+.kpis.cinco{grid-template-columns:repeat(5,minmax(0,1fr))}
+.funil7d{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px}
+.coluna7d{background:#EAF0F7;border-radius:12px;padding:10px;min-height:120px}
+.coluna7d h4{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#3B4C60}
+.card7d{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;cursor:pointer;font-size:13px}
+.card7d:hover{border-color:var(--blue)}
+.card7d small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.card7d small.atrasado{color:var(--ruim)}
+.passos7d{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:14px 0 0;padding:0;counter-reset:p}
+.passos7d li{counter-increment:p;font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:12px;background:#EDF0F4;color:#66768A}
+.passos7d li::before{content:counter(p) ". "}
+.passos7d li.feito{background:var(--bom-bg);color:var(--bom)}
+.passos7d li.atual{background:var(--navy);color:#fff}
 h3.grupo{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#3B4C60;margin:18px 2px 8px}
 .kpi,.cartao{background:#fff;border:1px solid var(--line);border-radius:14px}
 .kpi{padding:14px 16px}
@@ -162,7 +175,7 @@ label{display:block;font-size:12px;font-weight:600;color:#3B4C60;margin-bottom:3
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;z-index:50;max-width:90vw}
 
 @media (max-width:980px){
-  .kpis,.kpis.seis,.kpis.tres{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpis,.kpis.seis,.kpis.tres,.kpis.cinco{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dupla{grid-template-columns:1fr}
 }
 @media (max-width:760px){
@@ -199,7 +212,7 @@ const INTERESSES = {sistema:'Sistema', consultoria:'Consultoria', publicos:'Órg
 const MOTIVOS = ['Fora do perfil','Sem interesse','Sem orçamento','Já é cliente','Fechou com concorrente','Contato inválido','Nunca respondeu','Outro'];
 const TIPOS = {ligacao:'Ligação', whatsapp:'WhatsApp', email:'E-mail', nota:'Anotação'};
 const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
-const TITULOS = {painel:'Painel do SDR', prospeccao:'Prospecção', contatos:'Contatos', relatorios:'Relatórios', vendedoras:'Vendedoras e praças', equipe:'Equipe'};
+const TITULOS = {painel:'Painel do SDR', prospeccao:'Prospecção', formacao:'Formação 7D · TRIBUTARISTA START', contatos:'Contatos', relatorios:'Relatórios', vendedoras:'Vendedoras e praças', equipe:'Equipe'};
 
 const sb = (SUPABASE_URL || window.__MOCK) ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 const S = {uid:null, me:null, membros:[], vendedoras:[], pracas:[], contatos:[], tela:'painel', periodo:'mes', periodoRel:'mes',
@@ -228,6 +241,11 @@ function mensagemErro(e){
   if(/contatos_tem_meio/.test(m)) return 'Informe um telefone ou um e-mail.';
   if(/contatos_encaminhado/.test(m)) return 'Para encaminhar, escolha a vendedora e avalie o cliente.';
   if(/contatos_descarte/.test(m)) return 'Informe o motivo do descarte.';
+  if(/alunos_7d_tem_meio/.test(m)) return 'Informe um telefone ou um e-mail.';
+  if(/alunos_7d_fechamento/.test(m)) return 'Para emitir a nota, informe valor, forma de pagamento e data do fechamento.';
+  if(/alunos_7d_nota/.test(m)) return 'Para cadastrar na plataforma, informe o número e a data da nota.';
+  if(/alunos_7d_acesso/.test(m)) return 'Informe a data em que o acesso foi liberado.';
+  if(/alunos_7d_perda/.test(m)) return 'Escolha o motivo da perda.';
   if(/pracas_nome_key|duplicate/.test(m)) return 'Já existe uma praça com esse nome.';
   if(/foreign key|violates/.test(m)) return 'Não foi possível: este cadastro está ligado a contatos. Use "Desativar".';
   if(/Failed to fetch|NetworkError/.test(m)) return 'Sem conexão. Tente de novo.';
@@ -252,6 +270,8 @@ async function carregar(){
   [S.membros,S.vendedoras,S.pracas,S.contatos] = await Promise.all([
     tudo('membros','criado_em',true), tudo('vendedoras','nome',true), tudo('pracas','nome',true), tudo('contatos','criado_em',false)]);
   S.me = S.membros.find(m => m.user_id===S.uid) || null;
+  try { S.alunos = await tudo('alunos_7d','criado_em',false); }
+  catch(e){ S.alunos = null; console.warn('Formação 7D ainda não ativada:', e.message); }
 }
 async function gravar(acao){
   salvando('ocupado');
@@ -323,7 +343,7 @@ function desenhar(){
       <div class="sub"><span class="tag">HUB</span> SDR</div>
       <small>ATENDIMENTO COMERCIAL</small>
       <h4>ATENDIMENTO</h4>
-      ${item('painel','Painel',paraAtender().length)}${item('prospeccao','Prospecção',paraAtender(true).length)}${item('contatos','Contatos')}
+      ${item('painel','Painel',paraAtender().length)}${item('prospeccao','Prospecção',paraAtender(true).length)}${item('formacao','Formação 7D',alunosPendentes().length)}${item('contatos','Contatos')}
       ${gestao?'<h4>GESTÃO</h4>'+item('relatorios','Relatórios')+'<h4>CADASTROS</h4>'+item('vendedoras','Vendedoras e praças')+item('equipe','Equipe',pendentes):''}
       <div class="conta"><b>${esc(S.me.nome||S.me.email)}</b><button data-a="sair">Sair</button></div>
     </aside>
@@ -337,7 +357,7 @@ function desenhar(){
     </main></div>`;
   desenharTela();
 }
-function desenharTela(){ if(S.me.papel!=='gestao' && ['relatorios','vendedoras','equipe'].includes(S.tela)) S.tela='painel'; ({painel:telaPainel, prospeccao:telaProspeccao, contatos:telaContatos, relatorios:telaRelatorios, vendedoras:telaVendedoras, equipe:telaEquipe})[S.tela](); }
+function desenharTela(){ if(S.me.papel!=='gestao' && ['relatorios','vendedoras','equipe'].includes(S.tela)) S.tela='painel'; ({painel:telaPainel, prospeccao:telaProspeccao, formacao:telaFormacao, contatos:telaContatos, relatorios:telaRelatorios, vendedoras:telaVendedoras, equipe:telaEquipe})[S.tela](); }
 
 // ---------- painel
 function noPeriodo(ts, periodo=S.periodo){
@@ -730,6 +750,7 @@ async function atualizarCadastros(){
   catch(e){ aviso(mensagemErro(e)); }
 }
 async function abrirFicha(id){
+  S.alunoAberto=null;
   await atualizarCadastros();
   if($('janela').open) $('janela').close();
   S.aberto=id; S.historico=[]; desenharFicha();
@@ -791,7 +812,7 @@ function desenharFicha(){
     <div class="etapa"><h4>Registrar atendimento</h4>
       <div class="linha" style="margin-top:0"><div style="flex:0 0 130px"><label for="h_tipo">Tipo</label><select id="h_tipo">${opcoes(TIPOS,'ligacao')}</select></div><div><label for="h_texto">O que aconteceu</label><input id="h_texto" maxlength="1000"></div><button class="btn" data-a="registrar">Registrar</button></div>
       <ul class="hist" id="historico">${linhasHistorico()}</ul></div>
-    <div class="acoes"><button class="btn" data-a="editar">Editar dados</button></div>
+    <div class="acoes">${c.interesse==='formacao7d'&&S.alunos?((al=>al?`<button class="btn" data-a="abrirAluno" data-v="${al.id}">Abrir na Formação 7D</button>`:'<button class="btn pri" data-a="levarPara7d">Levar para a Formação 7D</button>')(S.alunos.find(x=>x.contato_id===c.id))):''}<button class="btn" data-a="editar">Editar dados</button></div>
   </div>`;
   const data=$('m_data'); if(data) data.onchange=e=>mudar({retornar_em:e.target.value||null});
   const mp=$('m_praca'); if(mp) mp.onchange=e=>{ const d=praca(e.target.value)?.vendedora_id; if(d&&vendedora(d)?.ativa) $('m_vend').value=d; };
@@ -874,6 +895,228 @@ function telaEquipe(){
   });
 }
 
+// ---------- Formação TRIBUTARISTA 7D START
+const ETAPAS_7D = {contato:'Contato inicial', engajamento:'Engajamento', fechamento:'Fechamento', nota:'Emissão de nota', plataforma:'Cadastro na plataforma', matriculado:'Matriculado', perdido:'Perdido'};
+const FUNIL_7D = ['contato','engajamento','fechamento','nota','plataforma'];
+const PAGAMENTOS = ['Pix','Cartão de crédito','Boleto','Transferência'];
+const MOTIVOS_7D = ['Sem interesse','Preço','Sem resposta','Sem tempo agora','Comprou outro curso','Desistiu depois de fechar','Outro'];
+const real = v => v==null||v==='' ? '' : Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const aluno = id => (S.alunos||[]).find(a=>a.id===id);
+// Precisa de ação: próximo contato vencido, nota a emitir ou acesso a liberar.
+const alunosPendentes = () => (S.alunos||[]).filter(a=>FUNIL_7D.includes(a.etapa) && (['nota','plataforma'].includes(a.etapa) || (a.proxima_acao && a.proxima_acao<=hoje())));
+
+function telaFormacao(){
+  if(S.alunos===null){
+    $('tela').innerHTML = `<div class="cartao" style="margin-top:16px"><h2>Falta ativar a Formação 7D</h2>
+      <p style="color:var(--muted)">A gestão precisa rodar uma vez o arquivo <b>supabase/formacao-7d.sql</b> no SQL Editor do Supabase. Depois, é só recarregar a página.</p></div>`;
+    return;
+  }
+  const f = S.filtro7d ||= {busca:'', ver:'funil', turma:''};
+  const mes = hoje().slice(0,7), h = hoje();
+  const vendidos = S.alunos.filter(a=>a.fechado_em && a.fechado_em.slice(0,7)===mes && a.etapa!=='perdido');
+  const turmas = [...new Set(S.alunos.map(a=>a.turma).filter(Boolean))].sort();
+  const q = semAcento(f.busca), qd = digitos(f.busca);
+  const filtro = a => (!f.turma || a.turma===f.turma) && (!q || semAcento([a.nome,a.email,a.cidade,a.profissao].join(' ')).includes(q) || (qd.length>=3 && digitos(a.telefone).includes(qd)));
+  const V = {funil:'Funil de venda', matriculado:'Matriculados', perdido:'Perdidos'};
+  const cartao = a => `<div class="card7d" data-a="abrirAluno" data-v="${a.id}"><b>${esc(a.nome)}</b>
+      <small>${esc(a.telefone||a.email)}${a.cidade||a.uf?' · '+esc([a.cidade,a.uf].filter(Boolean).join('/')):''}</small>
+      ${a.turma?`<small>${esc(a.turma)}</small>`:''}
+      ${a.valor!=null?`<small><b>${real(a.valor)}</b> · ${esc(a.forma_pagamento||'')}</small>`:''}
+      ${a.proxima_acao?`<small class="${a.proxima_acao<h?'atrasado':''}">${a.proxima_acao<h?'Atrasado: ':a.proxima_acao===h?'Hoje: ':'Próximo contato: '}${dia(a.proxima_acao)}</small>`:''}</div>`;
+  let corpo;
+  if(f.ver==='funil'){
+    corpo = `<div class="funil7d">${FUNIL_7D.map(et=>{ const l=S.alunos.filter(a=>a.etapa===et&&filtro(a));
+      return `<div class="coluna7d"><h4>${ETAPAS_7D[et]} <span class="badge">${l.length}</span></h4>${l.map(cartao).join('')||'<div class="vazio" style="padding:10px 4px">Ninguém aqui.</div>'}</div>`; }).join('')}</div>`;
+  } else {
+    const l = S.alunos.filter(a=>a.etapa===f.ver&&filtro(a));
+    corpo = l.length ? `<div class="rolagem"><table class="tabela"><thead><tr><th>Aluno</th><th>Turma</th>${f.ver==='matriculado'?'<th>Valor</th><th>Nota</th><th>Acesso liberado</th>':'<th>Motivo</th><th>Etapa até</th>'}</tr></thead><tbody>
+      ${l.map(a=>`<tr class="link" data-a="abrirAluno" data-v="${a.id}"><td><b>${esc(a.nome)}</b><small>${esc(a.telefone||a.email)}</small></td><td>${esc(a.turma)}</td>
+        ${f.ver==='matriculado'?`<td>${real(a.valor)}<small>${esc(a.forma_pagamento||'')}</small></td><td>${esc(a.nf_numero)}<small>${dia(a.nf_emitida_em)}</small></td><td>${dia(a.acesso_liberado_em)}</td>`
+          :`<td>${esc(a.motivo_perda)}</td><td>${dia(isoDia(new Date(a.atualizado_em)))}</td>`}</tr>`).join('')}</tbody></table></div>`
+      : `<div class="cartao"><div class="vazio">Nenhum aluno ${f.ver==='matriculado'?'matriculado':'perdido'}${f.turma||f.busca?' com esses filtros':''}.</div></div>`;
+  }
+  $('tela').innerHTML = `
+  <div class="kpis cinco" style="margin-top:16px">
+    <div class="kpi"><span>Em negociação</span><b>${S.alunos.filter(a=>['contato','engajamento','fechamento'].includes(a.etapa)).length}</b><small>contato, engajamento e fechamento</small></div>
+    <div class="kpi"><span>Vendas no mês</span><b>${vendidos.length}</b><small>fechadas em ${MESES[new Date().getMonth()]}</small></div>
+    <div class="kpi"><span>Faturado no mês</span><b style="font-size:22px;line-height:1.6;white-space:nowrap">${real(vendidos.reduce((s,a)=>s+Number(a.valor||0),0))}</b><small>soma das vendas fechadas</small></div>
+    <div class="kpi"><span>Nota a emitir</span><b>${S.alunos.filter(a=>a.etapa==='nota').length}</b><small>venda fechada, sem nota</small></div>
+    <div class="kpi"><span>Acesso a liberar</span><b>${S.alunos.filter(a=>a.etapa==='plataforma').length}</b><small>nota emitida, sem acesso</small></div>
+  </div>
+  <div class="barra">
+    <div class="pilulas">${Object.entries(V).map(([k,v])=>`<button class="${f.ver===k?'on':''}" data-a="ver7d" data-v="${k}">${v} · ${k==='funil'?S.alunos.filter(a=>FUNIL_7D.includes(a.etapa)).length:S.alunos.filter(a=>a.etapa===k).length}</button>`).join('')}</div>
+    <input type="search" id="f7_busca" placeholder="Buscar aluno" aria-label="Buscar aluno" value="${esc(f.busca)}">
+    ${turmas.length?`<select id="f7_turma" aria-label="Turma"><option value="">Todas as turmas</option>${turmas.map(t=>`<option ${t===f.turma?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}
+    <div class="dir-auto"><button class="btn pri" data-a="novoAluno">+ Novo aluno</button></div>
+  </div>${corpo}`;
+  $('f7_busca').oninput = e => { f.busca=e.target.value; const pos=e.target.selectionStart; telaFormacao(); const i=$('f7_busca'); i.focus(); i.setSelectionRange(pos,pos); };
+  const ft=$('f7_turma'); if(ft) ft.onchange = e => { f.turma=e.target.value; telaFormacao(); };
+}
+
+function formAluno(a){
+  const novo=!a; a=a||{origem:'whatsapp'};
+  const turmas = [...new Set((S.alunos||[]).map(x=>x.turma).filter(Boolean))];
+  const j=$('janela');
+  j.innerHTML = `<form class="corpo" id="fmAluno"><h3>${novo?'Novo aluno · Formação 7D':'Editar aluno'}</h3><p class="sub">TRIBUTARISTA 7D START. Informe ao menos o nome e um telefone ou e-mail.</p>
+  <div class="grade">
+    <div><label for="a_nome">Nome completo *</label><input id="a_nome" required value="${esc(a.nome)}"></div>
+    <div><label for="a_cpf">CPF</label><input id="a_cpf" inputmode="numeric" value="${esc(a.cpf)}"></div>
+    <div><label for="a_tel">Telefone / WhatsApp</label><input id="a_tel" inputmode="tel" value="${esc(a.telefone)}"></div>
+    <div><label for="a_email">E-mail</label><input id="a_email" type="email" value="${esc(a.email)}"></div>
+    <div><label for="a_prof">Profissão ou empresa</label><input id="a_prof" value="${esc(a.profissao)}"></div>
+    <div><label for="a_turma">Turma</label><input id="a_turma" list="turmas7d" value="${esc(a.turma)}" placeholder="Ex.: Turma janeiro 2027"><datalist id="turmas7d">${turmas.map(t=>`<option value="${esc(t)}">`).join('')}</datalist></div>
+    <div><label for="a_cidade">Cidade</label><input id="a_cidade" value="${esc(a.cidade)}"></div>
+    <div><label for="a_uf">UF</label><select id="a_uf"><option value=""></option>${UFS.map(u=>`<option ${u===a.uf?'selected':''}>${u}</option>`).join('')}</select></div>
+    <div><label for="a_vend">Responsável pela venda</label><select id="a_vend"><option value=""></option>${opcoes(Object.fromEntries(vendedorasPara(a.vendedora_id).map(v=>[v.id,v.nome])),a.vendedora_id)}</select></div>
+    <div><label for="a_origem">Como chegou</label><select id="a_origem">${opcoes(origensTodas(),a.origem)}</select></div>
+    <div class="largo"><label for="a_end">Endereço completo (para a nota fiscal)</label><input id="a_end" value="${esc(a.endereco)}"></div>
+    <div class="largo"><label for="a_obs">Observações</label><textarea id="a_obs">${esc(a.observacoes)}</textarea></div>
+  </div>
+  <div class="erro-msg hidden" id="a_erro"></div>
+  <div class="acoes"><button class="btn" type="button" data-a="fecharJanela">Cancelar</button><button class="btn pri" type="submit">${novo?'Cadastrar aluno':'Salvar'}</button></div></form>`;
+  $('fmAluno').onsubmit = async ev => {
+    ev.preventDefault();
+    const d = vazioNull({nome:$('a_nome').value.trim(),cpf:$('a_cpf').value.trim(),telefone:$('a_tel').value.trim(),email:$('a_email').value.trim(),profissao:$('a_prof').value.trim(),
+      turma:$('a_turma').value.trim(),cidade:$('a_cidade').value.trim(),uf:$('a_uf').value,vendedora_id:$('a_vend').value,origem:$('a_origem').value,endereco:$('a_end').value.trim(),observacoes:$('a_obs').value.trim()});
+    if(!d.telefone&&!d.email){ const e=$('a_erro'); e.textContent='Informe um telefone ou um e-mail.'; e.classList.remove('hidden'); return; }
+    const salvo = await gravar(()=> novo ? sb.from('alunos_7d').insert(d).select().single() : sb.from('alunos_7d').update(d).eq('id',a.id).select().single());
+    if(!salvo) return;
+    if(novo) S.alunos.unshift(salvo); else S.alunos[S.alunos.findIndex(x=>x.id===a.id)]=salvo;
+    j.close(); desenhar(); abrirAluno(salvo.id);
+  };
+  j.showModal();
+}
+
+async function abrirAluno(id){
+  if($('janela').open) $('janela').close();
+  S.aberto=null; S.alunoAberto=id; S.histAluno=[]; desenharFichaAluno();
+  if(!$('ficha').open) $('ficha').showModal();
+  await lerHistAluno();
+}
+async function lerHistAluno(){
+  const id=S.alunoAberto;
+  const {data,error} = await sb.from('alunos_7d_historico').select('*').eq('aluno_id',id).order('criado_em',{ascending:false});
+  if(error) return aviso(mensagemErro(error));
+  if(id===S.alunoAberto){ S.histAluno=data; const h=$('historico'); if(h) h.innerHTML=S.histAluno.map(i=>`<li class="${i.tipo==='sistema'?'sis':''}">${i.tipo==='sistema'?'':`<b>${TIPOS[i.tipo]}:</b> `}${esc(i.texto)}<small>${esc(quando(i.criado_em))}${membro(i.criado_por)?' · '+esc(membro(i.criado_por)):''}</small></li>`).join(''); }
+}
+// Campos e botão de cada etapa. "proximo" é para onde a etapa leva quando concluída.
+function painelEtapa(a){
+  const campo = (id,rot,tipo,val,extra='') => `<div><label for="${id}">${rot}</label><input id="${id}" type="${tipo}" value="${esc(val??'')}" ${extra}></div>`;
+  const proxima = campo('e_prox','Próximo contato','date',a.proxima_acao);
+  const P = {
+    contato:{texto:'Fazer o primeiro contato e apresentar a formação.', campos:proxima, botao:'Contato feito → Engajamento'},
+    engajamento:{texto:'Tirar dúvidas, enviar material e manter o aluno interessado.', campos:proxima, botao:'Quer fechar → Fechamento'},
+    fechamento:{texto:'Combinar valor e forma de pagamento.', campos:campo('e_valor','Valor (R$) *','number',a.valor,'min="0" step="0.01" inputmode="decimal"')
+      +`<div><label for="e_forma">Forma de pagamento *</label><select id="e_forma"><option value=""></option>${PAGAMENTOS.map(p=>`<option ${p===a.forma_pagamento?'selected':''}>${p}</option>`).join('')}</select></div>`
+      +campo('e_parc','Parcelas','number',a.parcelas??1,'min="1" max="24"')+campo('e_fech','Data do fechamento *','date',a.fechado_em||hoje()), botao:'Venda fechada → Emissão de nota'},
+    nota:{texto:'Emitir a nota fiscal da venda.', campos:campo('e_cpf','CPF do aluno','text',a.cpf)+campo('e_nf','Número da nota *','text',a.nf_numero)+campo('e_nfdata','Data da emissão *','date',a.nf_emitida_em||hoje())
+      +`<div class="largo"><label for="e_end">Endereço para a nota</label><input id="e_end" value="${esc(a.endereco??'')}"></div>`, botao:'Nota emitida → Cadastro na plataforma'},
+    plataforma:{texto:'Cadastrar o aluno na plataforma do curso e enviar o acesso.', campos:campo('e_acesso','E-mail de acesso','email',a.acesso_email||a.email)+campo('e_lib','Data do acesso liberado *','date',a.acesso_liberado_em||hoje()), botao:'Acesso liberado → Matriculado'},
+  }[a.etapa];
+  if(!P) return '';
+  return `<div class="etapa foco"><h4>${ETAPAS_7D[a.etapa]}</h4><p style="margin:0 0 8px;color:var(--muted);font-size:13px">${P.texto}</p>
+    <div class="grade">${P.campos}</div>
+    <div class="erro-msg hidden" id="e_erro"></div>
+    <div class="acoes" style="margin-top:12px">${FUNIL_7D.indexOf(a.etapa)>0?'<button class="btn" data-a="a7voltar">← Voltar etapa</button>':''}<button class="btn pri" data-a="a7avancar">${P.botao}</button></div>
+    <div class="linha"><div><label for="e_motivo">Não vai seguir? Motivo:</label><select id="e_motivo"><option value=""></option>${MOTIVOS_7D.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div><button class="btn perigo" data-a="a7perder">Marcar como perdido</button></div></div>`;
+}
+function desenharFichaAluno(){
+  const a=aluno(S.alunoAberto); if(!a) return;
+  const gestao=S.me.papel==='gestao', tel=digitos(a.telefone);
+  const pos = a.etapa==='matriculado' ? FUNIL_7D.length : FUNIL_7D.indexOf(a.etapa);
+  const passos = [...FUNIL_7D,'matriculado'].map((et,i)=>`<li class="${a.etapa==='perdido'?'':i<pos?'feito':i===pos?'atual':''}">${ETAPAS_7D[et]}</li>`).join('');
+  const dado = (rot,val) => val ? `<div><span>${rot}</span>${val}</div>` : '';
+  $('ficha').innerHTML=`<div class="corpo">
+    <div class="ficha-topo"><div><h3>${esc(a.nome)}</h3><div style="color:var(--muted)">Formação TRIBUTARISTA 7D START${a.turma?' · '+esc(a.turma):''}</div>
+      <div class="chips"><span class="chip ${a.etapa==='matriculado'?'st-encaminhado':a.etapa==='perdido'?'st-descartado':''}">${ETAPAS_7D[a.etapa]}</span></div></div>
+      <div style="display:flex;align-items:center;gap:6px;flex:none">${gestao?'<button class="btn perigo" data-a="a7excluir">Excluir aluno</button>':''}<button class="fechar" data-a="fecharFicha" aria-label="Fechar">×</button></div></div>
+    <ol class="passos7d">${passos}</ol>
+    <div class="dados">
+      ${a.telefone?`<div><span>Telefone</span><a href="${tel.length>=10?'https://wa.me/55'+tel:'tel:'+esc(tel)}" target="_blank" rel="noopener">${esc(a.telefone)}</a></div>`:''}
+      ${a.email?`<div><span>E-mail</span><a href="mailto:${esc(a.email)}">${esc(a.email)}</a></div>`:''}
+      ${dado('CPF',esc(a.cpf))}${dado('Profissão ou empresa',esc(a.profissao))}
+      ${dado('Local',esc([a.cidade,a.uf].filter(Boolean).join(' / ')))}${dado('Como chegou',esc(ORIGENS[a.origem]||a.origem))}
+      ${dado('Responsável pela venda',esc(vendedora(a.vendedora_id)?.nome))}
+      ${dado('Venda',a.valor!=null?`${real(a.valor)} · ${esc(a.forma_pagamento)}${a.parcelas>1?` em ${a.parcelas}x`:''} · ${dia(a.fechado_em)}`:'')}
+      ${dado('Nota fiscal',a.nf_numero?`nº ${esc(a.nf_numero)} · ${dia(a.nf_emitida_em)}`:'')}
+      ${dado('Acesso à plataforma',a.acesso_liberado_em?`${esc(a.acesso_email||a.email||'')} · ${dia(a.acesso_liberado_em)}`:'')}
+      ${dado('Endereço',esc(a.endereco))}
+      ${a.observacoes?`<div class="largo"><span>Observações</span>${esc(a.observacoes)}</div>`:''}
+      <div><span>Cadastrado</span>${esc(quando(a.criado_em))}${membro(a.criado_por)?' · '+esc(membro(a.criado_por)):''}</div>
+      ${a.contato_id&&S.contatos.some(c=>c.id===a.contato_id)?`<div><span>Veio do SDR</span><a href="#" data-a="abrir" data-v="${a.contato_id}">Ver contato</a></div>`:''}
+    </div>
+    ${painelEtapa(a)}
+    ${a.etapa==='matriculado'?'<div class="etapa"><h4>Matriculado</h4><p style="margin:0;color:var(--muted);font-size:13px">Venda fechada, nota emitida e acesso liberado.</p><div class="acoes" style="margin-top:10px"><button class="btn" data-a="a7voltar">← Voltar para cadastro na plataforma</button></div></div>':''}
+    ${a.etapa==='perdido'?`<div class="etapa"><h4>Perdido: ${esc(a.motivo_perda)}</h4><div class="opcoes"><button class="btn" data-a="a7reabrir">Reabrir negociação</button></div></div>`:''}
+    <div class="etapa"><h4>Registrar contato</h4>
+      <div class="linha" style="margin-top:0"><div style="flex:0 0 130px"><label for="h_tipo">Tipo</label><select id="h_tipo">${opcoes(TIPOS,'whatsapp')}</select></div><div><label for="h_texto">O que aconteceu</label><input id="h_texto" maxlength="1000"></div><button class="btn" data-a="a7registrar">Registrar</button></div>
+      <ul class="hist" id="historico"></ul></div>
+    <div class="acoes"><button class="btn" data-a="editarAluno">Editar dados</button></div>
+  </div>`;
+  const prox=$('e_prox'); if(prox) prox.onchange=e=>mudarAluno({proxima_acao:e.target.value||null});
+}
+async function mudarAluno(patch){
+  const id=S.alunoAberto;
+  const salvo=await gravar(()=>sb.from('alunos_7d').update(patch).eq('id',id).select().single());
+  if(!salvo) return false;
+  S.alunos[S.alunos.findIndex(x=>x.id===id)]=salvo;
+  desenharFichaAluno(); if(S.tela==='formacao') desenharTela(); else desenhar();
+  await lerHistAluno();
+  return true;
+}
+function erroEtapa(msg){ const e=$('e_erro'); e.textContent=msg; e.classList.remove('hidden'); }
+
+const acoes7d = {
+  novoAluno:async()=>{ await atualizarCadastros(); formAluno(); },
+  abrirAluno:v=>abrirAluno(v),
+  editarAluno:async()=>{ const a=aluno(S.alunoAberto); $('ficha').close(); await atualizarCadastros(); formAluno(a); },
+  ver7d:v=>{ S.filtro7d.ver=v; telaFormacao(); },
+  a7avancar:()=>{
+    const a=aluno(S.alunoAberto), v=id=>$(id)?.value.trim()||null;
+    if(a.etapa==='contato') return mudarAluno({etapa:'engajamento'});
+    if(a.etapa==='engajamento') return mudarAluno({etapa:'fechamento'});
+    if(a.etapa==='fechamento'){
+      const valor=v('e_valor'), forma=v('e_forma'), fech=v('e_fech'), parc=Number(v('e_parc')||1);
+      if(valor===null||Number(valor)<0) return erroEtapa('Informe o valor da venda.');
+      if(!forma) return erroEtapa('Escolha a forma de pagamento.');
+      if(!fech) return erroEtapa('Informe a data do fechamento.');
+      if(!(parc>=1&&parc<=24)) return erroEtapa('As parcelas vão de 1 a 24.');
+      return mudarAluno({etapa:'nota',valor:Number(valor),forma_pagamento:forma,parcelas:parc,fechado_em:fech,proxima_acao:null});
+    }
+    if(a.etapa==='nota'){
+      const nf=v('e_nf'), data=v('e_nfdata');
+      if(!nf) return erroEtapa('Informe o número da nota fiscal.');
+      if(!data) return erroEtapa('Informe a data da emissão.');
+      return mudarAluno({etapa:'plataforma',nf_numero:nf,nf_emitida_em:data,cpf:v('e_cpf'),endereco:v('e_end')});
+    }
+    if(a.etapa==='plataforma'){
+      const lib=v('e_lib'); if(!lib) return erroEtapa('Informe a data em que o acesso foi liberado.');
+      return mudarAluno({etapa:'matriculado',acesso_email:v('e_acesso'),acesso_liberado_em:lib});
+    }
+  },
+  a7voltar:()=>{ const a=aluno(S.alunoAberto), i=a.etapa==='matriculado'?FUNIL_7D.length:FUNIL_7D.indexOf(a.etapa); if(i>0) mudarAluno({etapa:FUNIL_7D[i-1]}); },
+  a7perder:()=>{ const m=$('e_motivo').value; if(!m) return erroEtapa('Escolha o motivo.'); mudarAluno({etapa:'perdido',motivo_perda:m,proxima_acao:null}); },
+  a7reabrir:()=>{ const a=aluno(S.alunoAberto); mudarAluno({etapa:a.nf_numero?'plataforma':a.valor!=null?'nota':'engajamento',motivo_perda:null}); },
+  a7registrar:async()=>{
+    const texto=$('h_texto').value.trim(); if(!texto) return aviso('Escreva o que aconteceu.');
+    const ok=await gravar(()=>sb.from('alunos_7d_historico').insert({aluno_id:S.alunoAberto,tipo:$('h_tipo').value,texto,criado_por:S.uid}));
+    if(ok){ $('h_texto').value=''; const a=aluno(S.alunoAberto); await mudarAluno({observacoes:a.observacoes}); }
+  },
+  a7excluir:async()=>{
+    const a=aluno(S.alunoAberto);
+    if(!confirm(`Excluir ${a.nome} da Formação 7D, com todo o histórico? Isso não pode ser desfeito.`)) return;
+    if(await gravar(()=>sb.from('alunos_7d').delete().eq('id',a.id))){ S.alunos=S.alunos.filter(x=>x.id!==a.id); S.alunoAberto=null; $('ficha').close(); desenhar(); }
+  },
+  // Contato do SDR com interesse na formação vira aluno, sem digitar de novo.
+  levarPara7d:async()=>{
+    const c=S.contatos.find(x=>x.id===S.aberto);
+    const d=vazioNull({nome:c.nome,telefone:c.telefone||'',email:c.email||'',cidade:c.cidade||'',uf:c.uf||'',profissao:c.empresa||'',origem:c.origem,observacoes:c.observacoes||'',contato_id:c.id,vendedora_id:c.vendedora_id||'',etapa:c.status==='encaminhado'?'engajamento':'contato'});
+    const salvo=await gravar(()=>sb.from('alunos_7d').insert(d).select().single());
+    if(!salvo) return;
+    S.alunos.unshift(salvo); S.tela='formacao'; desenhar(); abrirAluno(salvo.id);
+  },
+};
+
 // ---------- ações
 const acoes={
   sair:async()=>{ await sb.auth.signOut(); S.uid=null; if($('ficha').open) $('ficha').close(); telaEntrada(); },
@@ -930,7 +1173,8 @@ document.addEventListener('click',e=>{
   if(b.tagName==='BUTTON') e.preventDefault();
   acoes[b.dataset.a]?.(b.dataset.v);
 });
-$('ficha').addEventListener('close',()=>{ S.aberto=null; });
+Object.assign(acoes, acoes7d);
+$('ficha').addEventListener('close',()=>{ S.aberto=null; S.alunoAberto=null; });
 
 // Outra pessoa pode ter lançado algo: atualiza ao voltar para a aba, sem atrapalhar quem digita.
 window.addEventListener('focus',async()=>{

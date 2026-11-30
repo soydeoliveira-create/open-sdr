@@ -42,6 +42,20 @@
     if (n.vendedora_id && n.vendedora_id !== o.vendedora_id) log(n.id, 'Encaminhado para ' + db.vendedoras.find(v => v.id === n.vendedora_id).nome);
     else if (n.status !== o.status) log(n.id, 'Situação: ' + NS[n.status] + (n.status === 'descartado' ? ` (${n.motivo_descarte})` : ''));
   }
+  db.alunos_7d ||= []; db.alunos_7d_historico ||= [];
+  const NE = { contato: 'Contato inicial', engajamento: 'Engajamento', fechamento: 'Fechamento', nota: 'Emissão de nota', plataforma: 'Cadastro na plataforma', matriculado: 'Matriculado', perdido: 'Perdido' };
+  const logAluno = (id, texto) => db.alunos_7d_historico.push({ id: uid(), aluno_id: id, tipo: 'sistema', texto, criado_por: db.sessao?.user.id, criado_em: agora() });
+  function alunoRegras(n, o) {
+    if (!n.nome?.trim()) throw new Error('nome obrigatório');
+    if (!n.telefone?.trim() && !n.email?.trim()) throw new Error('alunos_7d_tem_meio_de_contato');
+    if (['nota', 'plataforma', 'matriculado'].includes(n.etapa) && (n.valor == null || !n.forma_pagamento || !n.fechado_em)) throw new Error('alunos_7d_fechamento_completo');
+    if (['plataforma', 'matriculado'].includes(n.etapa) && (!n.nf_numero || !n.nf_emitida_em)) throw new Error('alunos_7d_nota_completa');
+    if (n.etapa === 'matriculado' && !n.acesso_liberado_em) throw new Error('alunos_7d_acesso_completo');
+    if (n.etapa === 'perdido' && !n.motivo_perda) throw new Error('alunos_7d_perda_com_motivo');
+    n.atualizado_em = agora();
+    if (!o) return logAluno(n.id, 'Aluno cadastrado em ' + NE[n.etapa]);
+    if (n.etapa !== o.etapa) logAluno(n.id, 'Etapa: ' + NE[n.etapa] + (n.etapa === 'perdido' ? ` (${n.motivo_perda})` : ''));
+  }
   class Q {
     constructor(t) { this.t = t; this.op = 'select'; this.f = []; }
     select() { return this; }
@@ -57,15 +71,17 @@
       const casa = x => this.f.every(([k, v]) => x[k] === v);
       const tab = db[this.t]; let out;
       if (this.op === 'insert') {
-        const n = { id: uid(), criado_em: agora(), ...(this.t === 'contatos' ? { status: 'novo', criado_por: db.sessao?.user.id, praca_id: null, vendedora_id: null, teve_retorno: null, avaliacao: null, retornar_em: null, motivo_descarte: null } : {}), ...(this.t === 'vendedoras' || this.t === 'pracas' ? { ativa: true } : {}), ...this.d };
+        const n = { id: uid(), criado_em: agora(), ...(this.t === 'contatos' ? { status: 'novo', criado_por: db.sessao?.user.id, praca_id: null, vendedora_id: null, teve_retorno: null, avaliacao: null, retornar_em: null, motivo_descarte: null } : {}), ...(this.t === 'vendedoras' || this.t === 'pracas' ? { ativa: true } : {}), ...(this.t === 'alunos_7d' ? { etapa: 'contato', criado_por: db.sessao?.user.id } : {}), ...this.d };
         if (this.t === 'pracas' && tab.some(p => p.nome === n.nome)) throw new Error('pracas_nome_key');
         if (this.t === 'contatos') contato(n);
+        if (this.t === 'alunos_7d') alunoRegras(n);
         tab.push(n); out = [n];
       } else if (this.op === 'update') {
-        out = tab.filter(casa).map(x => { const n = { ...x, ...this.d }; if (this.t === 'contatos') contato(n, x); Object.assign(x, n); return x; });
+        out = tab.filter(casa).map(x => { const n = { ...x, ...this.d }; if (this.t === 'contatos') contato(n, x); if (this.t === 'alunos_7d') alunoRegras(n, x); Object.assign(x, n); return x; });
       } else if (this.op === 'delete') {
         db[this.t] = tab.filter(x => !casa(x)); out = [];
         if (this.t === 'contatos') db.interacoes = db.interacoes.filter(i => db.contatos.some(c => c.id === i.contato_id));
+        if (this.t === 'alunos_7d') db.alunos_7d_historico = db.alunos_7d_historico.filter(i => db.alunos_7d.some(a => a.id === i.aluno_id));
       } else {
         out = tab.filter(casa);
         if (this.o) { const [k, asc] = this.o; out = [...out].sort((a, b) => String(a[k]).localeCompare(String(b[k])) * (asc ? 1 : -1)); }
