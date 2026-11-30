@@ -61,3 +61,9 @@ Se o log disser que falta a chave, crie também o secret `SDR_SECRET_KEY` com a 
 Aba **Formação 7D**: cadastro dos alunos e funil de venda em etapas — contato inicial → engajamento → fechamento → compra efetivada → cadastro na plataforma → matriculado (ou perdido, com motivo). Cada etapa só avança com os dados dela: valor, forma de pagamento e data no fechamento; número e data da nota; data do acesso liberado. Um contato do SDR com interesse "Formação 7D" vira aluno pelo botão **Levar para a Formação 7D**.
 
 Para ativar, rode uma vez `supabase/formacao-7d.sql` no SQL Editor (depois do `supabase.sql`). Sem isso, a aba mostra um aviso e o resto da plataforma funciona normalmente.
+
+## Comissões
+
+Aba **Comissões**: demonstrativo mensal das vendas da Formação 7D por login. Cada pessoa vê só as próprias vendas; a gestão vê toda a equipe e pode filtrar por pessoa. O percentual de cada login começa em 2% e é ajustado pela gestão na aba **Equipe**; cada venda guarda o percentual do dia em que foi fechada. O botão **Gerar demonstrativo (PDF)** monta uma página por pessoa, com espaço para assinatura.
+
+Para ativar, rode uma vez `supabase/comissao.sql` no SQL Editor (depois do `formacao-7d.sql`).

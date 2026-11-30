@@ -212,7 +212,7 @@ const INTERESSES = {sistema:'Sistema', consultoria:'Consultoria', publicos:'Órg
 const MOTIVOS = ['Fora do perfil','Sem interesse','Sem orçamento','Já é cliente','Fechou com concorrente','Contato inválido','Nunca respondeu','Outro'];
 const TIPOS = {ligacao:'Ligação', whatsapp:'WhatsApp', email:'E-mail', nota:'Anotação'};
 const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
-const TITULOS = {painel:'Painel do SDR', prospeccao:'Prospecção', formacao:'Formação 7D · TRIBUTARISTA START', contatos:'Contatos', relatorios:'Relatórios', vendedoras:'Vendedoras e praças', equipe:'Equipe'};
+const TITULOS = {painel:'Painel do SDR', prospeccao:'Prospecção', formacao:'Formação 7D · TRIBUTARISTA START', comissoes:'Comissões', contatos:'Contatos', relatorios:'Relatórios', vendedoras:'Vendedoras e praças', equipe:'Equipe'};
 
 const sb = (SUPABASE_URL || window.__MOCK) ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 const S = {uid:null, me:null, membros:[], vendedoras:[], pracas:[], contatos:[], tela:'painel', periodo:'mes', periodoRel:'mes',
@@ -343,7 +343,7 @@ function desenhar(){
       <div class="sub"><span class="tag">HUB</span> SDR</div>
       <small>ATENDIMENTO COMERCIAL</small>
       <h4>ATENDIMENTO</h4>
-      ${item('painel','Painel',paraAtender().length)}${item('prospeccao','Prospecção',paraAtender(true).length)}${item('formacao','Formação 7D',alunosPendentes().length)}${item('contatos','Contatos')}
+      ${item('painel','Painel',paraAtender().length)}${item('prospeccao','Prospecção',paraAtender(true).length)}${item('formacao','Formação 7D',alunosPendentes().length)}${item('comissoes','Comissões')}${item('contatos','Contatos')}
       ${gestao?'<h4>GESTÃO</h4>'+item('relatorios','Relatórios')+'<h4>CADASTROS</h4>'+item('vendedoras','Vendedoras e praças')+item('equipe','Equipe',pendentes):''}
       <div class="conta"><b>${esc(S.me.nome||S.me.email)}</b><button data-a="sair">Sair</button></div>
     </aside>
@@ -357,7 +357,7 @@ function desenhar(){
     </main></div>`;
   desenharTela();
 }
-function desenharTela(){ if(S.me.papel!=='gestao' && ['relatorios','vendedoras','equipe'].includes(S.tela)) S.tela='painel'; ({painel:telaPainel, prospeccao:telaProspeccao, formacao:telaFormacao, contatos:telaContatos, relatorios:telaRelatorios, vendedoras:telaVendedoras, equipe:telaEquipe})[S.tela](); }
+function desenharTela(){ if(S.me.papel!=='gestao' && ['relatorios','vendedoras','equipe'].includes(S.tela)) S.tela='painel'; ({painel:telaPainel, prospeccao:telaProspeccao, formacao:telaFormacao, comissoes:telaComissoes, contatos:telaContatos, relatorios:telaRelatorios, vendedoras:telaVendedoras, equipe:telaEquipe})[S.tela](); }
 
 // ---------- painel
 function noPeriodo(ts, periodo=S.periodo){
@@ -883,12 +883,19 @@ async function recarregarFechando(){ if($('janela').open) $('janela').close(); a
 // ---------- equipe
 function telaEquipe(){
   $('tela').innerHTML=`<div class="barra"><span class="rotulo">QUEM ACESSA A PLATAFORMA</span></div>
-  <div class="rolagem"><table class="tabela"><thead><tr><th>Pessoa</th><th>Papel</th><th>Acesso</th><th></th></tr></thead><tbody>
+  <div class="rolagem"><table class="tabela"><thead><tr><th>Pessoa</th><th>Papel</th><th>Comissão</th><th>Acesso</th><th></th></tr></thead><tbody>
   ${S.membros.map(m=>{const eu=m.user_id===S.uid; return `<tr><td><b>${esc(m.nome||m.email)}</b><small>${esc(m.email)}</small></td>
     <td><select data-papel="${m.user_id}" aria-label="Papel" style="width:auto" ${eu?'disabled':''}><option value="sdr" ${m.papel==='sdr'?'selected':''}>SDR</option><option value="gestao" ${m.papel==='gestao'?'selected':''}>Gestão</option></select></td>
+    <td>${'comissao_pct' in m?`<input data-pct="${m.user_id}" type="number" min="0" max="100" step="0.5" value="${Number(m.comissao_pct)}" aria-label="Comissão de ${esc(m.nome||m.email)}" style="width:80px"> %`:'<small>ative em comissao.sql</small>'}</td>
     <td><span class="chip ${m.ativo?'st-encaminhado':'st-sem_retorno'}">${m.ativo?'Liberado':'Aguardando'}</span></td>
     <td>${eu?'<small>Você</small>':`<button class="btn" data-a="alternarMembro" data-v="${m.user_id}">${m.ativo?'Bloquear':'Liberar'}</button>`}</td></tr>`}).join('')}
   </tbody></table></div><p style="color:var(--muted);font-size:13px;margin-top:10px">Cada pessoa cria a própria conta em "Primeiro acesso" na tela de entrada e aparece aqui para ser liberada.</p>`;
+  document.querySelectorAll('[data-pct]').forEach(i=>i.onchange=async e=>{
+    const v=Number(e.target.value);
+    if(!(v>=0&&v<=100)) return aviso('O percentual vai de 0 a 100.');
+    const ok=await gravar(()=>sb.from('membros').update({comissao_pct:v}).eq('user_id',e.target.dataset.pct).select().single());
+    await carregar(); desenhar(); if(ok) aviso('Comissão atualizada. Vale para as próximas vendas.');
+  });
   document.querySelectorAll('[data-papel]').forEach(s=>s.onchange=async e=>{
     const ok=await gravar(()=>sb.from('membros').update({papel:e.target.value}).eq('user_id',e.target.dataset.papel).select().single());
     await carregar(); desenhar(); if(ok) aviso('Papel atualizado.');
@@ -1008,7 +1015,8 @@ function painelEtapa(a){
     engajamento:{texto:'Tirar dúvidas, enviar material e manter o aluno interessado.', campos:proxima, botao:'Quer fechar → Fechamento'},
     fechamento:{texto:'Combinar valor e forma de pagamento.', campos:campo('e_valor','Valor (R$) *','number',a.valor,'min="0" step="0.01" inputmode="decimal"')
       +`<div><label for="e_forma">Forma de pagamento *</label><select id="e_forma"><option value=""></option>${PAGAMENTOS.map(p=>`<option ${p===a.forma_pagamento?'selected':''}>${p}</option>`).join('')}</select></div>`
-      +campo('e_parc','Parcelas','number',a.parcelas??1,'min="1" max="24"')+campo('e_fech','Data do fechamento *','date',a.fechado_em||hoje()), botao:'Venda fechada → Compra efetivada'},
+      +campo('e_parc','Parcelas','number',a.parcelas??1,'min="1" max="24"')+campo('e_fech','Data do fechamento *','date',a.fechado_em||hoje())
+      +(comissaoAtiva()?`<div class="largo"><label for="e_vendeu">Quem vendeu (recebe a comissão)</label><select id="e_vendeu" ${S.me.papel==='gestao'?'':'disabled'}>${S.membros.filter(m=>m.ativo||m.user_id===a.vendido_por).map(m=>`<option value="${m.user_id}" ${m.user_id===(a.vendido_por||S.uid)?'selected':''}>${esc(m.nome||m.email)} · ${pctTexto(m.comissao_pct)}</option>`).join('')}</select></div>`:''), botao:'Venda fechada → Compra efetivada'},
     nota:{texto:'Confirmar que a compra foi efetivada e registrar a nota fiscal.', campos:campo('e_cpf','CPF do aluno','text',a.cpf)+campo('e_nf','Número da nota *','text',a.nf_numero)+campo('e_nfdata','Data da emissão *','date',a.nf_emitida_em||hoje())
       +`<div class="largo"><label for="e_end">Endereço para a nota</label><input id="e_end" value="${esc(a.endereco??'')}"></div>`, botao:'Compra efetivada → Cadastro na plataforma'},
     plataforma:{texto:'Cadastrar o aluno na plataforma do curso e enviar o acesso.', campos:campo('e_acesso','E-mail de acesso','email',a.acesso_email||a.email)+campo('e_lib','Data do acesso liberado *','date',a.acesso_liberado_em||hoje()), botao:'Acesso liberado → Matriculado'},
@@ -1038,6 +1046,7 @@ function desenharFichaAluno(){
       ${dado('Local',esc([a.cidade,a.uf].filter(Boolean).join(' / ')))}${dado('Como chegou',esc(ORIGENS[a.origem]||a.origem))}
       ${dado('Responsável pela venda',esc(vendedora(a.vendedora_id)?.nome))}
       ${dado('Venda',a.valor!=null?`${real(a.valor)} · ${esc(a.forma_pagamento)}${a.parcelas>1?` em ${a.parcelas}x`:''} · ${dia(a.fechado_em)}`:'')}
+      ${a.vendido_por?dado('Comissão',`${esc(membro(a.vendido_por))} · ${pctTexto(a.comissao_pct)} = ${real(comissaoDe(a))}`):''}
       ${dado('Nota fiscal',a.nf_numero?`nº ${esc(a.nf_numero)} · ${dia(a.nf_emitida_em)}`:'')}
       ${dado('Acesso à plataforma',a.acesso_liberado_em?`${esc(a.acesso_email||a.email||'')} · ${dia(a.acesso_liberado_em)}`:'')}
       ${dado('Endereço',esc(a.endereco))}
@@ -1081,7 +1090,9 @@ const acoes7d = {
       if(!forma) return erroEtapa('Escolha a forma de pagamento.');
       if(!fech) return erroEtapa('Informe a data do fechamento.');
       if(!(parc>=1&&parc<=24)) return erroEtapa('As parcelas vão de 1 a 24.');
-      return mudarAluno({etapa:'nota',valor:Number(valor),forma_pagamento:forma,parcelas:parc,fechado_em:fech,proxima_acao:null});
+      const venda={etapa:'nota',valor:Number(valor),forma_pagamento:forma,parcelas:parc,fechado_em:fech,proxima_acao:null};
+      if(comissaoAtiva()) venda.vendido_por = S.me.papel==='gestao' ? ($('e_vendeu')?.value||S.uid) : S.uid;
+      return mudarAluno(venda);
     }
     if(a.etapa==='nota'){
       const nf=v('e_nf'), data=v('e_nfdata');
@@ -1117,9 +1128,111 @@ const acoes7d = {
   },
 };
 
+// ---------- Comissões das vendas da Formação 7D
+// Ativa quando o supabase/comissao.sql já rodou (membros ganham comissao_pct).
+const comissaoAtiva = () => S.alunos!==null && S.membros.length>0 && 'comissao_pct' in S.membros[0];
+const pctTexto = p => `${String(Number(p??0)).replace('.',',')}%`;
+const comissaoDe = a => Math.round(Number(a.valor||0)*Number(a.comissao_pct||0))/100;
+const nomeMes = ym => { const [y,m]=ym.split('-').map(Number); return `${MESES[m-1]} de ${y}`; };
+const mudaMes = (ym,n) => { const [y,m]=ym.split('-').map(Number); const d=new Date(y,m-1+n,1); return `${d.getFullYear()}-${pad(d.getMonth()+1)}`; };
+// Vendas fechadas no mês e não perdidas. A SDR só vê as próprias.
+function vendasComissao(mes, pessoa){
+  const quem = S.me.papel==='gestao' ? pessoa : S.uid;
+  return (S.alunos||[]).filter(a=>a.fechado_em && a.fechado_em.slice(0,7)===mes && a.etapa!=='perdido' && a.vendido_por && (!quem || a.vendido_por===quem))
+    .sort((a,b)=>a.fechado_em.localeCompare(b.fechado_em));
+}
+function telaComissoes(){
+  if(!comissaoAtiva()){
+    $('tela').innerHTML = `<div class="cartao" style="margin-top:16px"><h2>Falta ativar as comissões</h2>
+      <p style="color:var(--muted)">A gestão precisa rodar uma vez o arquivo <b>supabase/comissao.sql</b> no SQL Editor do Supabase${S.alunos===null?' (depois do formacao-7d.sql)':''}. Depois, é só recarregar a página.</p></div>`;
+    return;
+  }
+  const gestao = S.me.papel==='gestao';
+  S.mesCom ||= hoje().slice(0,7);
+  const selPessoa = gestao ? (S.pessoaCom||'') : S.uid;
+  const vendas = vendasComissao(S.mesCom, selPessoa);
+  const total = vendas.reduce((s,a)=>s+Number(a.valor||0),0), com = vendas.reduce((s,a)=>s+comissaoDe(a),0);
+  const pessoa = selPessoa ? S.membros.find(m=>m.user_id===selPessoa) : null;
+  const porPessoa = gestao && !selPessoa ? S.membros.map(m=>{ const l=vendas.filter(a=>a.vendido_por===m.user_id);
+    return {m, n:l.length, total:l.reduce((s,a)=>s+Number(a.valor||0),0), com:l.reduce((s,a)=>s+comissaoDe(a),0)}; }).filter(x=>x.n||x.m.ativo) : [];
+  $('tela').innerHTML = `
+  <div class="barra">
+    <div class="pilulas"><button data-a="mesCom" data-v="-1" aria-label="Mês anterior">‹</button><button class="on" style="min-width:150px">${nomeMes(S.mesCom)}</button><button data-a="mesCom" data-v="1" aria-label="Próximo mês">›</button></div>
+    ${gestao?`<select id="c_pessoa" aria-label="Pessoa"><option value="">Todas as pessoas</option>${S.membros.map(m=>`<option value="${m.user_id}" ${m.user_id===S.pessoaCom?'selected':''}>${esc(m.nome||m.email)}</option>`).join('')}</select>`:''}
+    <div class="dir-auto"><button class="btn pri" data-a="demonstrativo">Gerar demonstrativo (PDF)</button></div>
+  </div>
+  <div class="quente"><div><span>Comissão de ${esc(pessoa?(pessoa.nome||pessoa.email):'toda a equipe')}</span><b>${real(com)}</b></div>
+    <p><strong>${vendas.length} ${vendas.length===1?'venda':'vendas'}</strong> da Formação 7D ${vendas.length===1?'fechada':'fechadas'} em ${nomeMes(S.mesCom)}, somando <strong>${real(total)}</strong>.${pessoa?`<br>Percentual atual de ${esc(pessoa.nome||pessoa.email)}: <strong>${pctTexto(pessoa.comissao_pct)}</strong> por venda.`:''}</p></div>
+  ${porPessoa.length?`<div class="cartao" style="margin-bottom:12px"><h2>Por pessoa</h2><div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Pessoa</th><th>Percentual</th><th>Vendas</th><th>Valor vendido</th><th>Comissão</th></tr></thead><tbody>
+    ${porPessoa.map(x=>`<tr class="link" data-a="pessoaCom" data-v="${x.m.user_id}"><td><b>${esc(x.m.nome||x.m.email)}</b></td><td>${pctTexto(x.m.comissao_pct)}</td><td>${x.n}</td><td>${real(x.total)}</td><td><b>${real(x.com)}</b></td></tr>`).join('')}
+    </tbody></table></div></div>`:''}
+  <div class="cartao"><h2>Vendas do mês <small>${vendas.length}</small></h2>
+    ${vendas.length?`<div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Fechada em</th><th>Aluno</th>${pessoa?'':'<th>Vendida por</th>'}<th>Valor</th><th>%</th><th>Comissão</th><th>Situação</th></tr></thead><tbody>
+      ${vendas.map(a=>`<tr class="link" data-a="abrirAluno" data-v="${a.id}"><td>${dia(a.fechado_em)}</td><td><b>${esc(a.nome)}</b><small>${esc(a.turma||'')}</small></td>${pessoa?'':`<td>${esc(membro(a.vendido_por))}</td>`}
+        <td>${real(a.valor)}<small>${esc(a.forma_pagamento||'')}${a.parcelas>1?` em ${a.parcelas}x`:''}</small></td><td>${pctTexto(a.comissao_pct)}</td><td><b>${real(comissaoDe(a))}</b></td><td>${ETAPAS_7D[a.etapa]}</td></tr>`).join('')}
+      <tr><td colspan="${pessoa?2:3}"><b>Total</b></td><td><b>${real(total)}</b></td><td></td><td><b>${real(com)}</b></td><td></td></tr>
+      </tbody></table></div>`:`<div class="vazio">Nenhuma venda fechada em ${nomeMes(S.mesCom)}.</div>`}
+    <p style="color:var(--muted);font-size:12.5px;margin:10px 0 0">Conta a venda pela data do fechamento. Vendas marcadas como perdidas depois de fechadas saem do demonstrativo.</p>
+  </div>`;
+  const sel=$('c_pessoa'); if(sel) sel.onchange=e=>{ S.pessoaCom=e.target.value||null; telaComissoes(); };
+}
+function gerarDemonstrativo(){
+  const gestao = S.me.papel==='gestao';
+  const pessoas = gestao && !S.pessoaCom
+    ? S.membros.filter(m=>vendasComissao(S.mesCom,m.user_id).length)
+    : [S.membros.find(m=>m.user_id===(gestao?S.pessoaCom:S.uid))];
+  if(!pessoas.length) return aviso(`Nenhuma venda fechada em ${nomeMes(S.mesCom)}.`);
+  const logo = new URL('assets/logo-open-branca.png', location.href).href;
+  const paginas = pessoas.map(m=>{
+    const l = vendasComissao(S.mesCom, m.user_id);
+    const total = l.reduce((s,a)=>s+Number(a.valor||0),0), com = l.reduce((s,a)=>s+comissaoDe(a),0);
+    return `<section class="pag">
+      <div class="capa"><img src="${logo}" alt="Open Soluções Tributárias"><div class="t"><span>DEMONSTRATIVO DE COMISSÃO</span><h1>${esc(nomeMes(S.mesCom))}</h1><p>Formação TRIBUTARISTA 7D START</p></div></div>
+      <div class="quem"><div><span>Pessoa</span><b>${esc(m.nome||m.email)}</b><small>${esc(m.email)}</small></div><div><span>Vendas</span><b>${l.length}</b></div><div><span>Valor vendido</span><b>${real(total)}</b></div><div class="dest"><span>Comissão do mês</span><b>${real(com)}</b></div></div>
+      ${l.length?`<table><thead><tr><th>Fechada em</th><th>Aluno</th><th>Turma</th><th class="n">Valor</th><th class="n">%</th><th class="n">Comissão</th><th>Situação</th></tr></thead><tbody>
+        ${l.map(a=>`<tr><td>${dia(a.fechado_em)}</td><td>${esc(a.nome)}</td><td>${esc(a.turma||'')}</td><td class="n">${real(a.valor)}</td><td class="n">${pctTexto(a.comissao_pct)}</td><td class="n">${real(comissaoDe(a))}</td><td>${ETAPAS_7D[a.etapa]}</td></tr>`).join('')}
+        <tr class="tot"><td colspan="3">Total</td><td class="n">${real(total)}</td><td></td><td class="n">${real(com)}</td><td></td></tr></tbody></table>`:'<p class="vazio">Nenhuma venda fechada no mês.</p>'}
+      <p class="nota">Comissão calculada sobre o valor de cada venda da Formação 7D fechada no mês, com o percentual vigente no dia da venda. Vendas perdidas depois de fechadas não entram.</p>
+      <div class="assina"><div>Conferido por (gestão)</div><div>${esc(m.nome||m.email)}</div></div>
+      <footer><span>Open Soluções Tributárias · Hub SDR</span><span>Gerado em ${esc(quando(new Date().toISOString()))}</span></footer>
+    </section>`;
+  }).join('');
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Comissão · ${esc(nomeMes(S.mesCom))}</title>
+<style>
+@page{size:A4;margin:14mm 13mm 16mm}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font:10.5px/1.45 Inter,"Segoe UI",Arial,sans-serif;color:#0A2742}
+.pag{break-after:page}.pag:last-child{break-after:auto}
+.capa{background:linear-gradient(100deg,#0A1B2E,#0C2A47 45%,#1E4F8C);border-bottom:3px solid #2F6DB5;border-radius:10px;color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center}
+.capa img{height:40px}.capa .t{text-align:right}.capa .t span{font-size:9px;letter-spacing:.2em;font-weight:800;color:#B8CBE0}
+.capa h1{margin:3px 0 2px;font-size:20px}.capa p{margin:0;font-size:11px;color:#DCE7F3}
+.quem{display:grid;grid-template-columns:2fr 1fr 1.3fr 1.5fr;gap:8px;margin:14px 0}
+.quem div{border:1px solid #E3E9F0;border-radius:8px;padding:9px 11px}.quem .dest{border:2px solid #0E6EA8}
+.quem span{display:block;font-size:8.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#66768A}
+.quem b{display:block;font-size:17px;margin-top:2px}.quem small{color:#66768A}
+table{width:100%;border-collapse:collapse}
+th{font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:#66768A;text-align:left;border-bottom:1px solid #CBD6E2;padding:5px 6px}
+td{padding:5px 6px;border-bottom:1px solid #EEF2F6}.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:800;border-top:2px solid #0E6EA8;border-bottom:0}
+.vazio,.nota{color:#66768A}.nota{margin-top:12px}
+.assina{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:46px}
+.assina div{border-top:1px solid #0A2742;padding-top:5px;text-align:center;color:#3B4C60}
+footer{margin-top:24px;padding-top:8px;border-top:1px solid #E3E9F0;color:#66768A;font-size:9px;display:flex;justify-content:space-between}
+</style></head><body>${paginas}
+<script>addEventListener('load',()=>setTimeout(()=>print(),300));<\/script></body></html>`;
+  const w = window.open('', '_blank');
+  if(!w) return aviso('O navegador bloqueou a janela do demonstrativo. Permita pop-ups para este site e tente de novo.');
+  w.document.open(); w.document.write(html); w.document.close();
+}
+const acoesComissao = {
+  mesCom:v=>{ S.mesCom=mudaMes(S.mesCom,Number(v)); telaComissoes(); },
+  pessoaCom:v=>{ S.pessoaCom=v; telaComissoes(); },
+  demonstrativo:()=>gerarDemonstrativo(),
+};
+
 // ---------- ações
 const acoes={
-  sair:async()=>{ await sb.auth.signOut(); S.uid=null; if($('ficha').open) $('ficha').close(); telaEntrada(); },
+  sair:async()=>{ S.pessoaCom=null; S.mesCom=null; await sb.auth.signOut(); S.uid=null; if($('ficha').open) $('ficha').close(); telaEntrada(); },
   trocaEntrada:()=>{ S.modoEntrada=S.modoEntrada==='criar'?'entrar':'criar'; telaEntrada(); },
   tela:v=>{ S.tela=v; desenhar(); },
   periodo:v=>{ S.periodo=v; desenharTela(); },
@@ -1173,7 +1286,7 @@ document.addEventListener('click',e=>{
   if(b.tagName==='BUTTON') e.preventDefault();
   acoes[b.dataset.a]?.(b.dataset.v);
 });
-Object.assign(acoes, acoes7d);
+Object.assign(acoes, acoes7d, acoesComissao);
 $('ficha').addEventListener('close',()=>{ S.aberto=null; S.alunoAberto=null; });
 
 // Outra pessoa pode ter lançado algo: atualiza ao voltar para a aba, sem atrapalhar quem digita.

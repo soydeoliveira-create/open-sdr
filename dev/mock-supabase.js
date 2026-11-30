@@ -43,6 +43,7 @@
     else if (n.status !== o.status) log(n.id, 'Situação: ' + NS[n.status] + (n.status === 'descartado' ? ` (${n.motivo_descarte})` : ''));
   }
   db.alunos_7d ||= []; db.alunos_7d_historico ||= [];
+  db.membros.forEach(m => { m.comissao_pct ??= 2; });
   const NE = { contato: 'Contato inicial', engajamento: 'Engajamento', fechamento: 'Fechamento', nota: 'Compra efetivada', plataforma: 'Cadastro na plataforma', matriculado: 'Matriculado', perdido: 'Perdido' };
   const logAluno = (id, texto) => db.alunos_7d_historico.push({ id: uid(), aluno_id: id, tipo: 'sistema', texto, criado_por: db.sessao?.user.id, criado_em: agora() });
   function alunoRegras(n, o) {
@@ -53,6 +54,8 @@
     if (n.etapa === 'matriculado' && !n.acesso_liberado_em) throw new Error('alunos_7d_acesso_completo');
     if (n.etapa === 'perdido' && !n.motivo_perda) throw new Error('alunos_7d_perda_com_motivo');
     n.atualizado_em = agora();
+    if (!n.vendido_por) n.comissao_pct = null;
+    else if (n.comissao_pct == null || (o && o.vendido_por !== n.vendido_por)) n.comissao_pct = db.membros.find(m => m.user_id === n.vendido_por)?.comissao_pct ?? 2;
     if (!o) return logAluno(n.id, 'Aluno cadastrado em ' + NE[n.etapa]);
     if (n.etapa !== o.etapa) logAluno(n.id, 'Etapa: ' + NE[n.etapa] + (n.etapa === 'perdido' ? ` (${n.motivo_perda})` : ''));
   }
@@ -110,7 +113,7 @@
         signUp: async ({ email, password, options }) => {
           if (db.contas.some(x => x.email === email)) return { data: {}, error: { message: 'User already registered' } };
           const id = uid(); db.contas.push({ id, email, senha: password });
-          db.membros.push({ user_id: id, email, nome: options?.data?.nome || '', papel: 'sdr', ativo: false, criado_em: agora() });
+          db.membros.push({ user_id: id, email, nome: options?.data?.nome || '', papel: 'sdr', ativo: false, comissao_pct: 2, criado_em: agora() });
           db.sessao = { user: { id, email } }; gravar();
           return { data: { session: db.sessao }, error: null };
         },
